@@ -1,6 +1,7 @@
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
 
 process.env.ADMIN_PASSWORD = "test-owner-password-with-length";
 process.env.SESSION_SECRET = "test-session-secret-with-at-least-thirty-two-bytes";
@@ -75,6 +76,7 @@ test("owner login issues an HttpOnly session cookie", async () => {
   assert.equal(value.authenticated, true);
   assert.equal(value.providers.youtube, false);
   assert.equal(value.providers.tiktok, false);
+  assert.equal(value.contentGeneration, false);
   assert.equal(JSON.stringify(value).includes("accessToken"), false);
   const app = await fetch(`${origin}/`, { headers: { Cookie: cookie.split(";")[0] } });
   assert.match(app.headers.get("cache-control"), /no-store/);
@@ -82,6 +84,82 @@ test("owner login issues an HttpOnly session cookie", async () => {
   const asset = await fetch(`${origin}/assets/empire-4d.js`, { headers: { Cookie: cookie.split(";")[0] } });
   assert.equal(asset.status, 200);
   assert.match(asset.headers.get("cache-control"), /no-store/);
+});
+
+test("content generation explains when the AI provider is not configured", async () => {
+  const login = await fetch(`${origin}/api/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ password: process.env.ADMIN_PASSWORD }),
+  });
+  const cookie = login.headers.get("set-cookie").split(";")[0];
+  const response = await fetch(`${origin}/api/content/generate`, {
+    method: "POST",
+    headers: { Cookie: cookie, "Content-Type": "application/json" },
+    body: JSON.stringify({ topic: "Ide video", platform: "youtube", format: "short-video", tone: "ramah" }),
+  });
+  assert.equal(response.status, 503);
+  assert.match((await response.json()).error, /AI belum dihubungkan/);
+});
+
+test("configured content model generates a draft and saves it encrypted", async () => {
+  let observedAuthorization = "";
+  const provider = createServer(async (request, response) => {
+    observedAuthorization = request.headers.authorization;
+    let payload = "";
+    for await (const chunk of request) payload += chunk;
+    const body = JSON.parse(payload);
+    assert.equal(body.model, "test-model");
+    assert.match(body.messages[1].content, /topik: ide video kebun/);
+    response.writeHead(200, { "Content-Type": "application/json" });
+    response.end(JSON.stringify({
+      choices: [{
+        message: {
+          content: JSON.stringify({
+            title: "Kebun mini di rumah",
+            caption: "Mulai dari satu pot dan rawat dengan sabar.",
+            script: "Halo! Ini cara memulai kebun mini.",
+            visualBrief: "Tampilkan tanaman pot dekat jendela.",
+            hashtags: ["#KebunRumah"],
+          }),
+        },
+      }],
+    }));
+  });
+  await new Promise((resolve) => provider.listen(0, "127.0.0.1", resolve));
+  process.env.AI_API_KEY = "test-api-key";
+  process.env.AI_API_URL = `http://127.0.0.1:${provider.address().port}/v1/chat/completions`;
+  process.env.AI_MODEL = "test-model";
+
+  try {
+    const login = await fetch(`${origin}/api/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: process.env.ADMIN_PASSWORD }),
+    });
+    const cookie = login.headers.get("set-cookie").split(";")[0];
+    const generated = await fetch(`${origin}/api/content/generate`, {
+      method: "POST",
+      headers: { Cookie: cookie, "Content-Type": "application/json" },
+      body: JSON.stringify({ topic: "ide video kebun", platform: "tiktok", format: "short-video", tone: "hangat" }),
+    });
+    assert.equal(generated.status, 201);
+    assert.equal(observedAuthorization, "Bearer test-api-key");
+    const { content, report } = await generated.json();
+    assert.equal(content.title, "Kebun mini di rumah");
+    assert.deepEqual(content.hashtags, ["#KebunRumah"]);
+    assert.equal(report.name, "Content Studio AI");
+    const saved = await fetch(`${origin}/api/reports`, { headers: { Cookie: cookie } });
+    const value = await saved.json();
+    assert.equal(value.reports[0].id, report.id);
+    const encrypted = readFileSync(`${process.env.DATA_DIR}/reports.enc`, "utf8");
+    assert.equal(encrypted.includes("Kebun mini di rumah"), false);
+  } finally {
+    delete process.env.AI_API_KEY;
+    delete process.env.AI_API_URL;
+    delete process.env.AI_MODEL;
+    await new Promise((resolve, reject) => provider.close((error) => error ? reject(error) : resolve()));
+  }
 });
 
 test("OAuth start reports missing provider credentials explicitly", async () => {
@@ -171,9 +249,8 @@ test("secretary reports are owner-only and persist in encrypted server storage",
 
   const response = await fetch(`${origin}/api/reports`, { headers: { Cookie: cookie } });
   const { reports } = await response.json();
-  assert.equal(reports.length, 1);
-  assert.equal(reports[0].name, "Nara");
-  assert.equal(reports[0].summary, "Kalender konten mingguan selesai.");
+  assert.ok(reports.some((report) => report.name === "Nara"));
+  assert.ok(reports.some((report) => report.summary === "Kalender konten mingguan selesai."));
   const stored = readFileSync(`${process.env.DATA_DIR}/reports.enc`, "utf8");
   assert.equal(stored.includes("Kalender konten mingguan selesai."), false);
 });

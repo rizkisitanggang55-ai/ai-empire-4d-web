@@ -11,10 +11,11 @@ const levels = [
 ];
 
 const api = (path) => fetch(path, { credentials: "same-origin", headers: { Accept: "application/json" } });
-let state = { available: false, authenticated: false, providers: {}, accounts: {} };
+let state = { available: false, authenticated: false, providers: {}, accounts: {}, contentGeneration: false };
 let overlay;
 let launchButton;
 let selectedLevel = "4";
+let lastGeneratedContent = null;
 
 function svgEscape(value) {
   return String(value).replace(/[&<>"']/g, (character) => ({
@@ -35,7 +36,7 @@ function buildBuilding() {
   const cableMarkup = Array.from({ length: 5 }, (_, index) => {
     const y = 67 + index * 43;
     const x = 151 + index * 21;
-    return `<path class="empire-neural-cable cable-${index + 1}" d="M215 21C${235 - index * 7} 34 ${x + 25} ${y - 12} ${x} ${y}"/>`;
+    return `<path class="empire-neural-cable cable-${index + 1}" d="M215 35C${235 - index * 7} 46 ${x + 25} ${y - 12} ${x} ${y}"/>`;
   }).join("");
   return `<svg class="empire-building" viewBox="0 0 430 330" role="img" aria-label="Gedung AI Empire, kafe samping, otak pusat, dan lima jalur koneksi">
     <defs><linearGradient id="empireCore" x1="0" x2="1"><stop stop-color="#75efc9" stop-opacity=".08"/><stop offset="1" stop-color="#a9ff1f" stop-opacity=".2"/></linearGradient></defs>
@@ -52,8 +53,8 @@ function buildBuilding() {
     </g>
     ${layerMarkup}
     <g class="empire-brain" aria-label="Simbol otak pusat berputar">
-      <path d="M205 11c-8-7-17 1-13 8-5 7 1 14 8 12 4 5 10 2 11-2 2 4 9 5 12 0 8 2 13-6 8-12 3-8-5-14-12-9-5-6-12-3-14 3z"/>
-      <path d="M215 9v20m-2-16c-6-4-10 1-7 5-5 3-2 9 4 8m7-12c6-4 10 1 7 5 5 3 2 9-4 8"/>
+      <path d="M205 25c-8-7-17 1-13 8-5 7 1 14 8 12 4 5 10 2 11-2 2 4 9 5 12 0 8 2 13-6 8-12 3-8-5-14-12-9-5-6-12-3-14 3z"/>
+      <path d="M215 23v20m-2-16c-6-4-10 1-7 5-5 3-2 9 4 8m7-12c6-4 10 1 7 5 5 3 2 9-4 8"/>
     </g>
     <path d="M85 300h202m-184 5h165" stroke="#5c8b54" stroke-width="2"/>
   </svg>`;
@@ -186,6 +187,13 @@ function renderAccounts() {
       ? "Masuk sebagai pemilik untuk menautkan akun dan menerbitkan konten."
       : "Backend belum terpasang. Hubungkan server OAuth sebelum menautkan akun.";
   overlay.querySelector("[data-login-status]").classList.toggle("warn", !state.available);
+  const contentButton = overlay.querySelector("[data-generate-content]");
+  contentButton.disabled = !state.authenticated || !state.contentGeneration;
+  const contentStatus = overlay.querySelector("[data-content-status]");
+  contentStatus.textContent = state.contentGeneration
+    ? "Mesin konten siap · hasil menunggu pemeriksaan Anda."
+    : "Mesin konten belum dikonfigurasi pada server.";
+  contentStatus.classList.toggle("warn", !state.contentGeneration);
 }
 
 async function refreshStatus() {
@@ -195,7 +203,7 @@ async function refreshStatus() {
     state = { ...await response.json(), available: true };
     renderAccounts();
   } catch {
-    state = { available: false, authenticated: false, providers: {}, accounts: {} };
+    state = { available: false, authenticated: false, providers: {}, accounts: {}, contentGeneration: false };
     if (overlay) renderAccounts();
   }
 }
@@ -230,6 +238,7 @@ function openOverlay() {
               <button class="empire-menu-toggle" data-settings-toggle type="button" aria-label="Pengaturan kantor" aria-expanded="false" aria-haspopup="menu">•••</button>
               <div class="empire-settings-panel" data-settings-panel role="menu" aria-label="Pengaturan kantor" hidden>
                 <button type="button" role="menuitem" data-setting-motion aria-pressed="false">Kurangi animasi</button>
+                <button type="button" role="menuitem" data-setting-speech aria-pressed="true">Bisukan suara AI</button>
                 <button type="button" role="menuitem" data-setting-rest>Lihat kafetaria</button>
                 <button type="button" role="menuitem" data-setting-logout>Keluar aman</button>
               </div>
@@ -258,6 +267,26 @@ function openOverlay() {
                 </div>
                 <button class="empire-button danger" data-logout type="button" hidden>Keluar dari sesi pemilik</button>
                 <p class="empire-foot">Akses meminta izin publikasi resmi. Token akun disimpan terenkripsi di backend; jangan kirim PIN atau OTP kepada AI.</p>
+              </div>
+            </section>
+            <section class="empire-card">
+              <div class="empire-card-head"><div><h2>Studio Produksi Konten AI</h2><p>Buat konsep dan naskah · tidak menerbitkan otomatis</p></div><span class="empire-badge">DRAF</span></div>
+              <div class="empire-card-body">
+                <p class="empire-status warn" data-content-status>Memeriksa konfigurasi mesin konten…</p>
+                <form class="empire-form" data-content-form>
+                  <label>Topik<textarea name="topic" maxlength="1000" required placeholder="Contoh: ide video singkat tentang merawat tanaman di rumah"></textarea></label>
+                  <label>Platform
+                    <select name="platform"><option value="tiktok">TikTok</option><option value="youtube">YouTube</option><option value="instagram">Instagram</option><option value="blog">Blog</option></select>
+                  </label>
+                  <label>Format
+                    <select name="format"><option value="short-video">Video pendek</option><option value="long-video">Video panjang</option><option value="carousel">Carousel</option><option value="article">Artikel</option></select>
+                  </label>
+                  <label>Gaya bahasa<input name="tone" maxlength="80" required value="Ramah, jelas, dan natural"></label>
+                  <button class="empire-button primary" data-generate-content type="submit" disabled>Buat draf konten</button>
+                </form>
+                <pre class="empire-content-output" data-content-output hidden></pre>
+                <button class="empire-button" data-content-use type="button" hidden>Gunakan judul & caption untuk publikasi</button>
+                <p class="empire-foot">Draf tercatat oleh Sekretaris secara terenkripsi. Periksa fakta, hak cipta, keamanan, dan kualitas sebelum digunakan atau diterbitkan.</p>
               </div>
             </section>
             <section class="empire-card">
@@ -324,6 +353,19 @@ async function bindOverlay() {
     event.currentTarget.setAttribute("aria-pressed", String(active));
     event.currentTarget.textContent = active ? "Aktifkan animasi" : "Kurangi animasi";
   });
+  const speechSetting = overlay.querySelector("[data-setting-speech]");
+  const speechMuted = sessionStorage.getItem("ai-empire-speech-muted") === "true";
+  document.documentElement.dataset.aiVoiceMuted = String(speechMuted);
+  speechSetting.setAttribute("aria-pressed", String(!speechMuted));
+  speechSetting.textContent = speechMuted ? "Aktifkan suara AI" : "Bisukan suara AI";
+  speechSetting.addEventListener("click", (event) => {
+    const muted = document.documentElement.dataset.aiVoiceMuted !== "true";
+    document.documentElement.dataset.aiVoiceMuted = String(muted);
+    sessionStorage.setItem("ai-empire-speech-muted", String(muted));
+    event.currentTarget.setAttribute("aria-pressed", String(!muted));
+    event.currentTarget.textContent = muted ? "Aktifkan suara AI" : "Bisukan suara AI";
+    if (muted && "speechSynthesis" in window) window.speechSynthesis.cancel();
+  });
   overlay.querySelector("[data-setting-rest]").addEventListener("click", () => {
     settingsPanel.hidden = true;
     settingsToggle.setAttribute("aria-expanded", "false");
@@ -333,6 +375,58 @@ async function bindOverlay() {
     });
   });
   overlay.querySelector("[data-setting-logout]").addEventListener("click", logoutOwner);
+  overlay.querySelector("[data-content-form]").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const button = form.querySelector("[data-generate-content]");
+    button.disabled = true;
+    button.textContent = "Sedang menyusun draf…";
+    setNotice("");
+    try {
+      const response = await fetch("/api/content/generate", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({
+          topic: values.get("topic"),
+          platform: values.get("platform"),
+          format: values.get("format"),
+          tone: values.get("tone"),
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Draf konten gagal dibuat.");
+      lastGeneratedContent = result.content;
+      const output = overlay.querySelector("[data-content-output]");
+      output.textContent = [
+        `Judul: ${result.content.title}`,
+        `Caption: ${result.content.caption}`,
+        `Naskah:\n${result.content.script}`,
+        `Arahan visual: ${result.content.visualBrief}`,
+        `Tagar: ${result.content.hashtags.join(" ")}`,
+      ].join("\n\n");
+      output.hidden = false;
+      overlay.querySelector("[data-content-use]").hidden = false;
+      setNotice("Draf dibuat dan dicatat oleh Sekretaris. Tinjau sebelum digunakan.", "warn");
+    } catch (error) {
+      setNotice(error.message, "error");
+    } finally {
+      button.textContent = "Buat draf konten";
+      button.disabled = !state.contentGeneration;
+    }
+  });
+  overlay.querySelector("[data-content-use]").addEventListener("click", () => {
+    if (!lastGeneratedContent) return;
+    const uploadForm = overlay.querySelector("[data-upload-form]");
+    uploadForm.querySelector('[name="title"]').value = lastGeneratedContent.title.slice(0, 100);
+    uploadForm.querySelector('[name="description"]').value = [
+      lastGeneratedContent.caption,
+      ...lastGeneratedContent.hashtags,
+    ].filter(Boolean).join("\n\n");
+    uploadForm.scrollIntoView({ behavior: "smooth", block: "start" });
+    setNotice("Judul dan caption disalin ke formulir publikasi. Unggah file dan setujui sebelum menerbitkan.");
+  });
   overlay.querySelector("[data-login]").addEventListener("submit", async (event) => {
     event.preventDefault();
     const form = event.currentTarget;

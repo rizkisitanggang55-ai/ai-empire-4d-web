@@ -12,6 +12,7 @@ const maxUploadBytes = 64 * 1024 * 1024;
 const sessionCookie = "ai_empire_session";
 const oauthStates = new Map();
 const loginAttempts = new Map();
+const contentAttempts = new Map();
 const mimeTypes = {
   ".css": "text/css; charset=utf-8",
   ".html": "text/html; charset=utf-8",
@@ -242,6 +243,10 @@ function configuredProviders() {
   };
 }
 
+function contentModelConfigured() {
+  return Boolean(process.env.AI_API_KEY);
+}
+
 async function providerJson(url, options = {}) {
   const response = await fetch(url, { ...options, signal: AbortSignal.timeout(20000) });
   const body = await response.text();
@@ -323,6 +328,103 @@ function cleanText(value, maxLength) {
     throw Object.assign(new Error(`Teks melebihi batas ${maxLength} karakter.`), { status: 400 });
   }
   return text;
+}
+
+function contentProviderUrl() {
+  const rawUrl = process.env.AI_API_URL || "https://api.openai.com/v1/chat/completions";
+  let url;
+  try {
+    url = new URL(rawUrl);
+  } catch {
+    throw Object.assign(new Error("AI_API_URL harus berupa URL yang valid."), { status: 503 });
+  }
+  if (url.username || url.password || url.hash) {
+    throw Object.assign(new Error("AI_API_URL tidak boleh berisi kredensial atau fragmen."), { status: 503 });
+  }
+  const localTestHost = process.env.NODE_ENV === "test"
+    && ["127.0.0.1", "::1", "localhost"].includes(url.hostname);
+  if (url.protocol !== "https:" && !localTestHost) {
+    throw Object.assign(new Error("AI_API_URL harus menggunakan HTTPS."), { status: 503 });
+  }
+  return url;
+}
+
+async function generateContent(body) {
+  if (!contentModelConfigured()) {
+    throw Object.assign(new Error("AI belum dihubungkan. Atur AI_API_KEY dan AI_MODEL pada server."), { status: 503 });
+  }
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    throw Object.assign(new Error("Permintaan draf konten tidak valid."), { status: 400 });
+  }
+  const topic = cleanText(body.topic, 1000);
+  const platform = cleanText(body.platform, 24);
+  const format = cleanText(body.format, 40);
+  const tone = cleanText(body.tone, 80);
+  if (!topic) throw Object.assign(new Error("Topik konten wajib diisi."), { status: 400 });
+  if (!["youtube", "tiktok", "instagram", "blog"].includes(platform)) {
+    throw Object.assign(new Error("Pilih platform konten yang tersedia."), { status: 400 });
+  }
+  if (!["short-video", "long-video", "carousel", "article"].includes(format)) {
+    throw Object.assign(new Error("Pilih format konten yang tersedia."), { status: 400 });
+  }
+  if (!tone) throw Object.assign(new Error("Gaya bahasa wajib diisi."), { status: 400 });
+
+  const response = await fetch(contentProviderUrl(), {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${process.env.AI_API_KEY}`,
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({
+      model: process.env.AI_MODEL || "gpt-4o-mini",
+      temperature: 0.6,
+      max_tokens: 1400,
+      messages: [
+        {
+          role: "system",
+          content: "Kamu adalah studio produksi konten. Buat materi baru dan original berbahasa Indonesia. Jangan menyalin atau melanjutkan karya berhak cipta, dan jangan meniru gaya kreator tertentu. Jangan mengarang fakta, statistik, kutipan, atau sumber. Berikan hasil sebagai JSON valid saja dengan kunci title, caption, script, visualBrief, hashtags (array string). Naskah harus cocok dengan format; untuk article gunakan naskah artikel, bukan dialog. Hindari klaim pasti atau nasihat berisiko tanpa sumber.",
+        },
+        {
+          role: "user",
+          content: `Buat konten untuk topik: ${topic}\nPlatform: ${platform}\nFormat: ${format}\nGaya bahasa: ${tone}\nJangan menerbitkan atau menghubungi platform mana pun.`,
+        },
+      ],
+    }),
+    signal: AbortSignal.timeout(45000),
+  });
+  const result = await response.json().catch(() => null);
+  if (!response.ok) {
+    console.error("AI content provider failed:", response.status);
+    throw Object.assign(new Error("Penyedia AI gagal membuat konten. Periksa konfigurasi dan kuota API."), { status: 502 });
+  }
+  const raw = result?.choices?.[0]?.message?.content;
+  if (typeof raw !== "string" || !raw.trim()) {
+    throw Object.assign(new Error("Penyedia AI tidak mengembalikan konten yang dapat dibaca."), { status: 502 });
+  }
+  let content;
+  try {
+    content = JSON.parse(raw);
+  } catch {
+    throw Object.assign(new Error("Penyedia AI mengembalikan format konten yang tidak valid."), { status: 502 });
+  }
+  if (!content || typeof content !== "object" || Array.isArray(content)) {
+    throw Object.assign(new Error("Penyedia AI mengembalikan struktur konten yang tidak valid."), { status: 502 });
+  }
+  const hashtags = Array.isArray(content.hashtags)
+    ? content.hashtags.slice(0, 12).map((tag) => cleanText(tag, 60)).filter(Boolean)
+    : [];
+  const generated = {
+    title: cleanText(content.title, 150),
+    caption: cleanText(content.caption, 2000),
+    script: cleanText(content.script, 5000),
+    visualBrief: cleanText(content.visualBrief, 1000),
+    hashtags,
+  };
+  if (!generated.title || !generated.script) {
+    throw Object.assign(new Error("Hasil AI tidak memiliki judul atau naskah."), { status: 502 });
+  }
+  return { generated, platform, format };
 }
 
 async function readVideo(request) {
@@ -482,6 +584,7 @@ async function handle(request, response) {
     return json(response, 200, {
       authenticated: true,
       providers: configuredProviders(),
+      contentGeneration: contentModelConfigured(),
       accounts: {
         youtube: connected.youtube
           ? { connected: true, name: connected.youtube.identity.name }
@@ -493,12 +596,43 @@ async function handle(request, response) {
     });
   }
 
+  if (path === "/api/content/generate" && request.method === "POST") {
+    const address = request.socket.remoteAddress || "unknown";
+    const attempt = contentAttempts.get(address) || { count: 0, resetAt: Date.now() + 60 * 60_000 };
+    if (attempt.resetAt < Date.now()) {
+      attempt.count = 0;
+      attempt.resetAt = Date.now() + 60 * 60_000;
+    }
+    if (attempt.count >= 20) {
+      return json(response, 429, { error: "Batas 20 pembuatan konten per jam tercapai. Coba lagi nanti." });
+    }
+    attempt.count += 1;
+    contentAttempts.set(address, attempt);
+    const body = await readJson(request);
+    const { generated, platform, format } = await generateContent(body);
+    const report = {
+      id: randomBytes(12).toString("hex"),
+      name: "Content Studio AI",
+      role: "Produksi konten",
+      summary: `Draf ${platform} (${format}) siap ditinjau pemilik.`,
+      content: generated,
+      submittedAt: new Date().toISOString(),
+    };
+    const reports = readReports();
+    reports.push(report);
+    saveReports(reports.slice(-1000));
+    return json(response, 201, { content: generated, report });
+  }
+
   if (path === "/api/reports" && request.method === "GET") {
     return json(response, 200, { reports: readReports().slice(-100).reverse() });
   }
 
   if (path === "/api/reports" && request.method === "POST") {
     const body = await readJson(request);
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return json(response, 400, { error: "Format laporan tidak valid." });
+    }
     const name = cleanText(body.name, 60);
     const role = cleanText(body.role, 100);
     const summary = cleanText(body.summary, 1000);
@@ -508,7 +642,7 @@ async function handle(request, response) {
     const report = { id: randomBytes(12).toString("hex"), name, role, summary, submittedAt: new Date().toISOString() };
     const reports = readReports();
     reports.push(report);
-    saveReports(reports);
+    saveReports(reports.slice(-1000));
     return json(response, 201, { report });
   }
 
