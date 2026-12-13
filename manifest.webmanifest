@@ -1,13 +1,14 @@
 {
   "name": "AI Empire 4D Owner Center",
   "short_name": "AI Empire",
-  "start_url": "/",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#f0f2ef",
-  "theme_color": "#17211d",
+  "background_color": "#07110e",
+  "theme_color": "#07110e",
   "icons": [
     {
-      "src": "/favicon.svg",
+      "src": "./assets/empire-icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
