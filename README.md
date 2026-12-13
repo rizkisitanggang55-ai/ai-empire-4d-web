@@ -2,6 +2,8 @@
 
 Responsive owner center and virtual office. The protected backend hosts the site and API, stores secretary report entries encrypted, and supports owner-approved YouTube/TikTok publishing after provider OAuth is configured.
 
+For the next AI/developer, see [AI_HANDOFF.md](./AI_HANDOFF.md) for current implementation details, production blockers, and continuation steps.
+
 ## Private owner access
 
 **Use the Node backend for the private site. GitHub Pages serves static files and cannot enforce this password gate; do not use its public URL for private access.** The server presents a password screen at `/login`, and all other pages, assets, and APIs require the owner session. Responses are marked private/no-store, the session cookie expires when the browser session ends, and old offline caches are removed on the login screen. If a Pages deployment already exists, disable it under repository **Settings → Pages**; removing its workflow does not delete the previously published site.
