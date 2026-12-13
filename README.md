@@ -4,6 +4,10 @@ Responsive owner center and virtual office. The protected backend hosts the site
 
 For the next AI/developer, see [AI_HANDOFF.md](./AI_HANDOFF.md) for current implementation details, production blockers, and continuation steps.
 
+## Public preview
+
+The GitHub Pages preview is a public, static demonstration of the office interface. It does not provide owner login, persistent reports, AI-generated content, or social-account connections and publishing. Those features require the protected Node backend and private credentials described below. Do not enter passwords, API keys, or social credentials on the public preview.
+
 ## Private owner access
 
 **Use the Node backend for the private site. GitHub Pages serves static files and cannot enforce this password gate; do not use its public URL for private access.** The server presents a password screen at `/login`, and all other pages, assets, and APIs require the owner session. Responses are marked private/no-store, the session cookie expires when the browser session ends, and old offline caches are removed on the login screen. If a Pages deployment already exists, disable it under repository **Settings → Pages**; removing its workflow does not delete the previously published site.

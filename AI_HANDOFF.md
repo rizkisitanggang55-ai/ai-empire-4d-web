@@ -10,7 +10,7 @@ This file is for the next AI/developer continuing the repository. Read it and `R
 - The worktree was clean when this handoff was created.
 - Node.js 20+; run locally with `npm start`, verify with `npm test`.
 - No production credentials are in the repository. Never add keys, passwords, OAuth tokens, or real `.env` files.
-- The user explicitly asked not to receive a website URL until the private site is finished and verified. Do not send a public Pages URL.
+- The user has now requested a public site. `.github/workflows/pages.yml` deploys a static preview to GitHub Pages; this is not the protected production backend.
 
 ## Implemented
 
@@ -40,13 +40,13 @@ This file is for the next AI/developer continuing the repository. Read it and `R
 - The reporting queue is a simulation. The 3D scene is still compiled low-poly/procedural content from `assets/index-*.js` and `assets/OfficeScene-*.js`. Visible job labels are adjusted at runtime; the compiled scene itself is not a source project.
 - CCTV, door animations, hologram, rooftop brain/cables, and character motion are illustrations—not physical camera feeds, robots, or autonomous workers.
 
-## Blocking production work — do not claim the site is ready until resolved
+## Remaining work — do not claim production features are ready until resolved
 
-1. **Disable the existing public GitHub Pages site.** Its deployment workflow was removed, but the previously published Pages site remains configured and public. Removing `.github/workflows/static.yml` stops future workflow deployments; it does not unpublish the old site. The previous API attempt to disable Pages returned 403. The repository owner must disable Pages in repository **Settings → Pages**. Verify the old public deployment is no longer accessible before sharing any site address.
+1. **Verify the Pages workflow and public preview.** The current repository is public, so anyone can access the static office UI. This preview has no private data or credentials and must not be presented as the fully operational backend site.
 2. **Deploy the backend** from `render.yaml` (or an equivalent HTTPS host) with a persistent disk mounted at `/data`. Configure `ADMIN_PASSWORD`, `SESSION_SECRET`, `TOKEN_ENCRYPTION_KEY`, and `DATA_DIR=/data` in the host’s secret/environment settings.
 3. **Configure a real content model**: set server-side `AI_API_KEY`, `AI_API_URL`, and `AI_MODEL`. Verify a draft can be generated, appears in the encrypted secretary archive, and is not published automatically.
 4. **Configure social providers if publishing is still required.** Set Google/YouTube and TikTok OAuth keys and exact callback URLs; complete provider review. Verify linking and owner-approved publishing only after credentials exist.
 5. **Replace the original compiled 3D app with maintainable source and suitable licensed human models** if lifelike humans and real animation remain a requirement. Do not claim photorealistic characters or autonomous work based on the current vector/low-poly simulations.
-6. **Verify the final private login in Chrome and Android-sized view.** Only after HTTPS, owner login, session expiry, app assets, model generation, Pages privacy, and required provider flows are checked may the owner-only `/login` URL be shared.
+6. **Verify backend login in Chrome and Android-sized view.** Only after HTTPS, owner login, session expiry, app assets, model generation, and required provider flows are checked may the production backend be described as ready.
 
 The current UI was smoke-tested at a 390px viewport. `npm test` last passed 11 tests; rerun tests and browser checks after changes.

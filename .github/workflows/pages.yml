@@ -1,0 +1,37 @@
+name: Deploy public preview
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - name: Prepare public preview
+        run: |
+          mkdir site
+          cp index.html favicon.svg icons.svg sw.js site/
+          cp manifest.webmanifest site/
+          cp -R assets site/assets
+          node -e 'const fs=require("node:fs"); const path="site/manifest.webmanifest"; const manifest=JSON.parse(fs.readFileSync(path,"utf8")); manifest.name="AI Empire 4D Public Preview"; manifest.description="Pratinjau publik simulasi kantor AI Empire 4D."; manifest.start_url="/ai-empire-4d-web/"; manifest.scope="/ai-empire-4d-web/"; fs.writeFileSync(path, JSON.stringify(manifest, null, 2));'
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4
