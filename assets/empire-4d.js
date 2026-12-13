@@ -1,12 +1,12 @@
 const levels = [
-  { id: "roof", label: "Atap", name: "Roof & Energi", description: "Panel surya, antena sistem, dan pusat konektivitas.", team: "Infrastruktur AI" },
-  { id: "7", label: "Lantai 7", name: "AI Brain Center", description: "Orkestrasi model, memori perusahaan, dan kontrol kualitas.", team: "Otomatisasi · Pemeriksa Kualitas" },
-  { id: "6", label: "Lantai 6", name: "Analitik & Riset", description: "Riset pasar, analisis bisnis, dan pembacaan performa.", team: "Peneliti Pasar · Analis Bisnis" },
-  { id: "5", label: "Lantai 5", name: "Media & Publikasi", description: "Ruang produksi konten, video, dan kanal sosial.", team: "YouTube · TikTok · Video" },
-  { id: "4", label: "Lantai 4", name: "Manajemen", description: "Ruang pemilik, sekretaris, dan bendahara untuk mencatat hasil kerja.", team: "BOS · Sekretaris · Bendahara" },
+  { id: "roof", label: "Atap", name: "Neural Spine · Atap", description: "Ikon otak berputar dan lima jalur cahaya sebagai simbol penghubung seluruh AI kantor.", team: "Pusat koneksi visual · bukan perangkat keras AI" },
+  { id: "7", label: "Lantai 7", name: "AI Content Core", description: "Ruang konsep orkestrasi tugas dan pemeriksaan mutu konten; model AI belum terhubung.", team: "Perencana Konten · Pemeriksa Kualitas" },
+  { id: "6", label: "Lantai 6", name: "Riset Tren Konten", description: "Riset tren dan evaluasi performa materi konten.", team: "Peneliti Tren · Penyusun Kampanye" },
+  { id: "5", label: "Lantai 5", name: "Studio Media", description: "Ruang produksi video, suntingan, dan materi kanal sosial.", team: "Produser · Editor Video · Editor Sosial" },
+  { id: "4", label: "Lantai 4", name: "Suite Sekretaris", description: "Dua ruang Sekretaris yang terpisah; ruang kedua dilengkapi layar CCTV untuk memantau kantor.", team: "Sekretaris 1 · Sekretaris 2 · CCTV" },
   { id: "3", label: "Lantai 3", name: "Studio Kreatif", description: "Studio naskah, ilustrasi, animasi, dan desain.", team: "Penulis · Desainer · Animator" },
-  { id: "2", label: "Lantai 2", name: "Produk & Digital", description: "Pengembangan website, ebook, dan aset bisnis digital.", team: "Website · Produk Digital" },
-  { id: "1", label: "Lantai 1", name: "Operasional", description: "Meja kerja karyawan, riset produk, afiliasi, dan layanan pelanggan.", team: "Operasional · Customer Service" },
+  { id: "2", label: "Lantai 2", name: "Suite Bos & Istirahat", description: "Ruang kerja Bos yang luas dan ruang istirahat pribadi terpisah di lantai dua.", team: "Ruang Bos · Lounge pribadi terpisah" },
+  { id: "1", label: "Lantai 1", name: "Meja Kerja & Kafetaria", description: "Studio kerja konten dan kafetaria lounge yang berdiri di samping kantor.", team: "Kru Konten · Tiga AI layanan kafetaria" },
   { id: "0", label: "Dasar", name: "Lobby & Command", description: "Penerimaan tugas dan pusat kendali pemilik.", team: "Owner Center" },
 ];
 
@@ -21,10 +21,9 @@ function svgEscape(value) {
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
   })[character]);
 }
-
 function buildBuilding() {
   const layerMarkup = levels.map((level, index) => {
-    const y = 33 + index * 30;
+    const y = 38 + index * 28;
     const selected = level.id === selectedLevel ? " selected" : "";
     return `<g class="empire-level${selected}" data-level="${level.id}" role="button" tabindex="0" aria-label="Pilih ${level.label}">
       <polygon points="85,${y + 22} 229,${y + 22} 287,${y + 2} 143,${y + 2}"/>
@@ -33,17 +32,74 @@ function buildBuilding() {
       <path d="M143,${y + 2}v-5l58-20h144v5l-58 20" fill="#10251a" stroke="#416c4d" stroke-width="1"/>
     </g>`;
   }).join("");
-  return `<svg class="empire-building" viewBox="0 0 390 315" role="img" aria-label="Bangunan AI Empire dengan tujuh lantai, dasar, dan atap">
+  const cableMarkup = Array.from({ length: 5 }, (_, index) => {
+    const y = 67 + index * 43;
+    const x = 151 + index * 21;
+    return `<path class="empire-neural-cable cable-${index + 1}" d="M215 21C${235 - index * 7} 34 ${x + 25} ${y - 12} ${x} ${y}"/>`;
+  }).join("");
+  return `<svg class="empire-building" viewBox="0 0 430 330" role="img" aria-label="Gedung AI Empire, kafe samping, otak pusat, dan lima jalur koneksi">
     <defs><linearGradient id="empireCore" x1="0" x2="1"><stop stop-color="#75efc9" stop-opacity=".08"/><stop offset="1" stop-color="#a9ff1f" stop-opacity=".2"/></linearGradient></defs>
-    <path d="M143 14h144v270H143z" fill="url(#empireCore)" stroke="#4d8060" stroke-dasharray="3 5"/>
-    <path d="M152 14v270m126-270v270" stroke="#508063" stroke-opacity=".6"/>
+    <text class="empire-building-name" x="215" y="6" text-anchor="middle">AI EMPIRE · NEURAL OFFICE</text>
+    <path d="M143 20h144v270H143z" fill="url(#empireCore)" stroke="#4d8060" stroke-dasharray="3 5"/>
+    <path d="M152 20v270m126-270v270" stroke="#508063" stroke-opacity=".6"/>
+    ${cableMarkup}
+    <g class="empire-cafe-building" aria-label="Kafetaria di samping kantor">
+      <path d="M8 246h53l22 10v27H8z" fill="#132c20" stroke="#70a65c" stroke-width="2"/>
+      <path d="M8 246l22-9h54l-23 9z" fill="#20452c" stroke="#70a65c"/>
+      <path d="M18 255h32v19H18zm39 0h17v19H57z" fill="#0c1a13" stroke="#62e5db"/>
+      <text x="43" y="252" text-anchor="middle" fill="#d8ffad" font-size="7" font-weight="800">AI CAFE</text>
+      <path d="M82 266h15" stroke="#62e5db" stroke-width="2" stroke-dasharray="2 2"/>
+    </g>
     ${layerMarkup}
-    <path d="M85 292h202m-184 5h165" stroke="#5c8b54" stroke-width="2"/>
-    <circle cx="221" cy="8" r="3" fill="#b6ff45"/><path d="M221 8V0" stroke="#b6ff45"/>
+    <g class="empire-brain" aria-label="Simbol otak pusat berputar">
+      <path d="M205 11c-8-7-17 1-13 8-5 7 1 14 8 12 4 5 10 2 11-2 2 4 9 5 12 0 8 2 13-6 8-12 3-8-5-14-12-9-5-6-12-3-14 3z"/>
+      <path d="M215 9v20m-2-16c-6-4-10 1-7 5-5 3-2 9 4 8m7-12c6-4 10 1 7 5 5 3 2 9-4 8"/>
+    </g>
+    <path d="M85 300h202m-184 5h165" stroke="#5c8b54" stroke-width="2"/>
   </svg>`;
 }
 
 function floorPlanMarkup(level) {
+  if (level.id === "4") {
+    return `<svg class="empire-floor-plan empire-suite-plan" viewBox="0 0 360 150" role="img" aria-label="Dua ruang Sekretaris yang terpisah dengan ruang CCTV">
+      <rect x="3" y="3" width="354" height="144" rx="8" fill="#0c1a13" stroke="#486c4e" stroke-width="2"/>
+      <rect x="11" y="12" width="158" height="126" rx="7" fill="#14281c" stroke="#62e5db"/>
+      <rect x="181" y="12" width="168" height="126" rx="7" fill="#14281c" stroke="#b6ff45"/>
+      <text x="90" y="27" text-anchor="middle" fill="#dff6df" font-size="9" font-weight="800">SEKRETARIS 1 · RUANG LAPORAN</text>
+      <rect x="26" y="43" width="125" height="42" rx="4" fill="#203c2a" stroke="#739a62"/>
+      <rect x="40" y="49" width="38" height="25" rx="3" fill="#62e5db" fill-opacity=".2" stroke="#62e5db"/>
+      <path d="M87 52h53m-53 8h43m-43 8h49" stroke="#accda7" stroke-width="2"/>
+      <circle cx="46" cy="102" r="8" fill="#d6b18c"/><path d="M38 115h17v12H38z" fill="#627f57"/>
+      <path d="M145 113v22m-5-22h10" stroke="#b6ff45" stroke-width="2"/>
+      <text x="265" y="27" text-anchor="middle" fill="#dff6df" font-size="9" font-weight="800">SEKRETARIS 2 · CCTV</text>
+      <rect x="197" y="40" width="136" height="70" rx="5" fill="#07110d" stroke="#62e5db" stroke-width="2"/>
+      <path d="M265 41v68m-67-35h134" stroke="#416c4d"/>
+      <g fill="#203c2a" stroke="#7ea875">
+        <rect x="203" y="46" width="55" height="28"/><rect x="272" y="46" width="55" height="28"/>
+        <rect x="203" y="78" width="55" height="26"/><rect x="272" y="78" width="55" height="26"/>
+      </g>
+      <g fill="#62e5db"><circle cx="211" cy="53" r="2"/><circle cx="280" cy="53" r="2"/><circle cx="211" cy="84" r="2"/><circle cx="280" cy="84" r="2"/></g>
+      <text x="265" y="124" text-anchor="middle" fill="#b6ff45" font-size="7">MONITOR KANTOR · 4 VIEW</text>
+      <path d="M164 112h9v23h-9m170-23h9v23h-9" fill="#345a3b" stroke="#b6ff45"/>
+    </svg>`;
+  }
+  if (level.id === "2") {
+    return `<svg class="empire-floor-plan empire-suite-plan" viewBox="0 0 360 150" role="img" aria-label="Ruang Bos luas dan lounge istirahat pribadi yang terpisah">
+      <rect x="3" y="3" width="354" height="144" rx="8" fill="#0c1a13" stroke="#486c4e" stroke-width="2"/>
+      <rect x="11" y="12" width="204" height="126" rx="7" fill="#14281c" stroke="#b6ff45"/>
+      <rect x="225" y="12" width="124" height="126" rx="7" fill="#14281c" stroke="#62e5db"/>
+      <text x="113" y="28" text-anchor="middle" fill="#dff6df" font-size="9" font-weight="800">RUANG KERJA BOS · LUAS</text>
+      <rect x="28" y="48" width="110" height="37" rx="4" fill="#203c2a" stroke="#739a62"/>
+      <rect x="37" y="54" width="52" height="22" rx="3" fill="#62e5db" fill-opacity=".2" stroke="#62e5db"/>
+      <path d="M146 54h48m-48 8h38m-38 8h43" stroke="#accda7" stroke-width="2"/>
+      <circle cx="81" cy="109" r="8" fill="#d6b18c"/><path d="M73 122h17v10H73z" fill="#b6ff45"/>
+      <text x="287" y="28" text-anchor="middle" fill="#dff6df" font-size="8" font-weight="800">LOUNGE PRIBADI</text>
+      <rect x="243" y="50" width="86" height="40" rx="12" fill="#335244" stroke="#62e5db"/>
+      <path d="M250 90v10m72-10v10M249 55h74" stroke="#92bb8a" stroke-width="3"/>
+      <rect x="255" y="112" width="54" height="12" rx="5" fill="#745d49"/>
+      <path d="M206 112h6v23h-6m132-23h7v23h-7" fill="#345a3b" stroke="#b6ff45"/>
+    </svg>`;
+  }
   return `<svg class="empire-floor-plan" viewBox="0 0 180 92" role="img" aria-label="Denah ${svgEscape(level.name)}">
     <rect x="4" y="4" width="172" height="84" rx="4" fill="#0c1a13" stroke="#486c4e" stroke-width="2"/>
     <path d="M4 37h55V4m0 33v51m0-31h48V37m0 0h69M107 37v51m0-30h69M30 37v51M4 62h26m102-25v51" fill="none" stroke="#6b9b69" stroke-width="1.5"/>
@@ -51,6 +107,18 @@ function floorPlanMarkup(level) {
     <circle cx="52" cy="48" r="4" fill="#b6ff45"/><circle cx="52" cy="61" r="4" fill="#62e5db"/>
     <text x="12" y="25" fill="#cfe4c8" font-size="6">RUANG KERJA</text><text x="118" y="24" fill="#cfe4c8" font-size="6">STUDIO</text>
   </svg>`;
+}
+
+function cafeMarkup() {
+  const serviceTeam = [
+    ["Tari", "Kafe & minuman", "female"],
+    ["Rafi", "Makanan & layanan", "male"],
+    ["Hani", "Kebersihan lounge", "female"],
+  ];
+  return `<section class="empire-lounge" data-rest-suite>
+    <div class="empire-lounge-heading"><div><h3>Kafetaria & ruang istirahat</h3><p>Bangunan samping · ruang rehat terpisah dari area kerja</p></div><span class="empire-badge">3 AI LAYANAN</span></div>
+    <div class="empire-service-team">${serviceTeam.map(([name, role, gender]) => `<div class="empire-service-ai ${gender}"><span class="empire-service-avatar" aria-hidden="true"></span><span><b>${name}</b><small>${role}</small></span><i>Siaga</i></div>`).join("")}</div>
+  </section>`;
 }
 
 function selectedFloor() {
@@ -132,6 +200,16 @@ async function refreshStatus() {
   }
 }
 
+async function logoutOwner() {
+  try {
+    const response = await fetch("/api/logout", { method: "POST", credentials: "same-origin" });
+    if (!response.ok) throw new Error("Sesi tidak dapat ditutup. Coba lagi.");
+    window.location.assign("/login");
+  } catch (error) {
+    setNotice(error.message, "error");
+  }
+}
+
 function openOverlay() {
   if (!overlay) {
     overlay = document.createElement("div");
@@ -146,12 +224,24 @@ function openOverlay() {
             <div class="empire-mark">4D</div>
             <div><div class="empire-kicker">AI EMPIRE · OPERATIONS CENTER</div><h1 class="empire-title" id="empire-dialog-title">Kendali 4D & Publikasi</h1></div>
           </div>
-          <div class="empire-top-actions"><div class="empire-health"><span class="empire-dot"></span><span data-health>PEMERIKSAAN BACKEND</span></div><button class="empire-close" data-close aria-label="Tutup pusat kendali">Tutup</button></div>
+          <div class="empire-top-actions">
+            <div class="empire-health"><span class="empire-dot"></span><span data-health>PEMERIKSAAN BACKEND</span></div>
+            <div class="empire-settings" data-settings>
+              <button class="empire-menu-toggle" data-settings-toggle type="button" aria-label="Pengaturan kantor" aria-expanded="false" aria-haspopup="menu">•••</button>
+              <div class="empire-settings-panel" data-settings-panel role="menu" aria-label="Pengaturan kantor" hidden>
+                <button type="button" role="menuitem" data-setting-motion aria-pressed="false">Kurangi animasi</button>
+                <button type="button" role="menuitem" data-setting-rest>Lihat kafetaria</button>
+                <button type="button" role="menuitem" data-setting-logout>Keluar aman</button>
+              </div>
+            </div>
+            <button class="empire-close" data-close aria-label="Tutup pusat kendali">Tutup</button>
+          </div>
         </header>
         <div class="empire-grid">
           <section class="empire-card" aria-label="Peta gedung AI Empire">
             <div class="empire-card-head"><div><h2>Gedung Operasional 4D</h2><p>Eksplorasi vertikal · pilih lantai untuk melihat denah tim</p></div><span class="empire-badge">7 LANTAI + ATAP</span></div>
             <div class="empire-building-wrap"><div data-building></div><div class="empire-floor-detail" data-floor-detail></div></div>
+            ${cafeMarkup()}
           </section>
           <div class="empire-side">
             <section class="empire-card">
@@ -218,7 +308,31 @@ async function bindOverlay() {
   overlay.querySelector("[data-close]").addEventListener("click", closeOverlay);
   overlay.addEventListener("click", (event) => {
     if (event.target === overlay) closeOverlay();
+    if (!event.target.closest("[data-settings]")) {
+      overlay.querySelector("[data-settings-panel]").hidden = true;
+      overlay.querySelector("[data-settings-toggle]").setAttribute("aria-expanded", "false");
+    }
   });
+  const settingsToggle = overlay.querySelector("[data-settings-toggle]");
+  const settingsPanel = overlay.querySelector("[data-settings-panel]");
+  settingsToggle.addEventListener("click", () => {
+    settingsPanel.hidden = !settingsPanel.hidden;
+    settingsToggle.setAttribute("aria-expanded", String(!settingsPanel.hidden));
+  });
+  overlay.querySelector("[data-setting-motion]").addEventListener("click", (event) => {
+    const active = document.documentElement.classList.toggle("empire-reduced-motion");
+    event.currentTarget.setAttribute("aria-pressed", String(active));
+    event.currentTarget.textContent = active ? "Aktifkan animasi" : "Kurangi animasi";
+  });
+  overlay.querySelector("[data-setting-rest]").addEventListener("click", () => {
+    settingsPanel.hidden = true;
+    settingsToggle.setAttribute("aria-expanded", "false");
+    overlay.querySelector("[data-rest-suite]")?.scrollIntoView({
+      behavior: document.documentElement.classList.contains("empire-reduced-motion") ? "auto" : "smooth",
+      block: "center",
+    });
+  });
+  overlay.querySelector("[data-setting-logout]").addEventListener("click", logoutOwner);
   overlay.querySelector("[data-login]").addEventListener("submit", async (event) => {
     event.preventDefault();
     const form = event.currentTarget;
@@ -245,10 +359,7 @@ async function bindOverlay() {
       window.location.assign(`/api/oauth/${provider}/start`);
     });
   });
-  overlay.querySelector("[data-logout]").addEventListener("click", async () => {
-    await fetch("/api/logout", { method: "POST", credentials: "same-origin" });
-    await refreshStatus();
-  });
+  overlay.querySelector("[data-logout]").addEventListener("click", logoutOwner);
   overlay.querySelector("[data-upload-form]").addEventListener("submit", async (event) => {
     event.preventDefault();
     const form = event.currentTarget;
@@ -336,10 +447,4 @@ if (new URLSearchParams(location.search).has("connection")) {
     window.history.replaceState({}, "", location.pathname);
     window.setTimeout(openOverlay, 300);
   }
-}
-
-if ("serviceWorker" in navigator && location.protocol === "https:") {
-  navigator.serviceWorker.register("./sw.js").catch((error) => {
-    console.error("Service worker registration failed:", error);
-  });
 }

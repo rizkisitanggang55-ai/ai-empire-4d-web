@@ -151,6 +151,61 @@ body {
   gap: 10px;
 }
 
+.empire-settings {
+  position: relative;
+}
+
+.empire-menu-toggle {
+  display: grid;
+  width: 40px;
+  min-height: 40px;
+  place-items: center;
+  border: 1px solid var(--empire-line);
+  border-radius: 10px;
+  background: #10221a;
+  color: var(--empire-lime);
+  font: 900 14px system-ui, sans-serif;
+  letter-spacing: 2px;
+  cursor: pointer;
+}
+
+.empire-settings-panel {
+  position: absolute;
+  z-index: 3;
+  top: calc(100% + 8px);
+  right: 0;
+  display: grid;
+  width: 190px;
+  gap: 4px;
+  border: 1px solid var(--empire-line);
+  border-radius: 12px;
+  padding: 6px;
+  background: #0b1712;
+  box-shadow: 0 16px 38px #0009;
+}
+
+.empire-settings-panel[hidden] {
+  display: none;
+}
+
+.empire-settings-panel button {
+  min-height: 40px;
+  border: 0;
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: transparent;
+  color: var(--empire-text);
+  font: 600 11px system-ui, sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+
+.empire-settings-panel button:hover,
+.empire-settings-panel button:focus-visible {
+  outline: 1px solid #54753b;
+  background: #13251a;
+}
+
 .empire-health,
 .empire-badge {
   display: inline-flex;
@@ -257,6 +312,54 @@ body {
   min-height: 300px;
 }
 
+.empire-building-name {
+  fill: #d7ff9a;
+  font: 800 6px system-ui, sans-serif;
+  letter-spacing: 1px;
+}
+
+.empire-neural-cable {
+  fill: none;
+  stroke: #62e5db;
+  stroke-dasharray: 4 5;
+  stroke-width: 1.4;
+  animation: empire-signal-flow 2.4s linear infinite;
+}
+
+.empire-neural-cable.cable-2,
+.empire-neural-cable.cable-4 {
+  stroke: #b6ff45;
+  animation-delay: -.8s;
+}
+
+.empire-brain {
+  fill: #62e5db;
+  stroke: #b6ff45;
+  stroke-width: 1;
+  transform-box: view-box;
+  transform-origin: 215px 21px;
+  animation: empire-brain-spin 10s linear infinite;
+  filter: drop-shadow(0 0 5px #62e5db);
+}
+
+.empire-brain path:last-child {
+  fill: none;
+  stroke: #07110e;
+  stroke-width: 1.2;
+}
+
+.empire-cafe-building {
+  filter: drop-shadow(0 0 4px #62e5db55);
+}
+
+@keyframes empire-brain-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes empire-signal-flow {
+  to { stroke-dashoffset: -27; }
+}
+
 .empire-level {
   cursor: pointer;
   transition: filter .15s, opacity .15s;
@@ -309,6 +412,96 @@ body {
 .empire-floor-plan {
   width: 100%;
   margin-top: 12px;
+}
+
+.empire-suite-plan {
+  overflow: visible;
+  filter: drop-shadow(0 0 10px #62e5db12);
+}
+
+.empire-lounge {
+  margin: 0 12px 14px;
+  overflow: hidden;
+  border: 1px solid #294434;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #10241a, #0b1712);
+}
+
+.empire-lounge-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px;
+  border-bottom: 1px solid #20372a;
+}
+
+.empire-lounge-heading h3 {
+  margin: 0;
+  color: var(--empire-cyan);
+  font-size: 13px;
+}
+
+.empire-lounge-heading p {
+  margin: 3px 0 0;
+  color: var(--empire-muted);
+  font-size: 10px;
+}
+
+.empire-service-team {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 10px;
+}
+
+.empire-service-ai {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  border: 1px solid #294434;
+  border-radius: 10px;
+  padding: 8px 6px;
+  background: #0b1712;
+}
+
+.empire-service-avatar {
+  position: relative;
+  width: 23px;
+  height: 31px;
+  border-radius: 12px 12px 5px 5px;
+  background: linear-gradient(#d7b092 0 34%, #658d64 35%);
+}
+
+.empire-service-ai.female .empire-service-avatar {
+  background: linear-gradient(#49392f 0 23%, #e0b69a 24% 43%, #70598c 44%);
+}
+
+.empire-service-ai b,
+.empire-service-ai small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.empire-service-ai b {
+  color: var(--empire-text);
+  font-size: 10px;
+}
+
+.empire-service-ai small {
+  color: var(--empire-muted);
+  font-size: 8px;
+}
+
+.empire-service-ai i {
+  grid-column: 2;
+  color: var(--empire-lime);
+  font-size: 8px;
+  font-style: normal;
 }
 
 .empire-side {
@@ -483,6 +676,10 @@ body {
   .empire-title {
     font-size: 18px;
   }
+
+  .empire-service-team {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -492,4 +689,13 @@ body {
     scroll-behavior: auto !important;
     transition-duration: .01ms !important;
   }
+}
+
+.empire-reduced-motion *,
+.empire-reduced-motion *::before,
+.empire-reduced-motion *::after {
+  animation-duration: .01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: .01ms !important;
+  scroll-behavior: auto !important;
 }

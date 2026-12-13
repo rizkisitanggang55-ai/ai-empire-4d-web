@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 const root = resolve(fileURLToPath(new URL("../", import.meta.url)));
 const dataDir = resolve(process.env.DATA_DIR || resolve(root, ".data"));
 const tokenFile = resolve(dataDir, "connections.enc");
+const reportFile = resolve(dataDir, "reports.enc");
 const maxUploadBytes = 64 * 1024 * 1024;
 const sessionCookie = "ai_empire_session";
 const oauthStates = new Map();
@@ -72,6 +73,20 @@ function saveConnections(connections) {
   renameSync(temporary, tokenFile);
 }
 
+function readReports() {
+  if (!existsSync(reportFile)) return [];
+  const reports = decrypt(readFileSync(reportFile, "utf8"));
+  if (!Array.isArray(reports)) throw new Error("Penyimpanan laporan tidak valid.");
+  return reports;
+}
+
+function saveReports(reports) {
+  const temporary = `${reportFile}.${process.pid}.tmp`;
+  writeFileSync(temporary, encrypt(reports), { mode: 0o600 });
+  chmodSync(temporary, 0o600);
+  renameSync(temporary, reportFile);
+}
+
 function json(response, status, value, headers = {}) {
   response.writeHead(status, {
     "Cache-Control": "no-store",
@@ -112,6 +127,86 @@ function requireOwner(request, response) {
   if (verifySession(request)) return true;
   json(response, 401, { error: "Masuk sebagai pemilik terlebih dahulu." });
   return false;
+}
+
+function loginPage() {
+  return `<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#07110e">
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2307110e'/%3E%3Ctext x='32' y='42' text-anchor='middle' fill='%23b6ff45' font-size='29' font-family='Arial' font-weight='700'%3E4D%3C/text%3E%3C/svg%3E">
+    <title>Masuk · AI Empire 4D</title>
+    <style>
+      *{box-sizing:border-box}body{display:grid;min-height:100vh;margin:0;padding:20px;place-items:center;background:radial-gradient(ellipse at 75% 0,#16322a 0,#07110e 55%);color:#e7f2e9;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+      main{width:min(420px,100%);border:1px solid #294434;border-radius:20px;padding:clamp(22px,6vw,36px);background:#0b1712;box-shadow:0 24px 80px #0008}
+      .mark{display:grid;width:50px;height:50px;place-items:center;border:1px solid #699f41;border-radius:15px;background:#112318;color:#b6ff45;font-weight:900}
+      h1{margin:20px 0 5px;font-size:26px;letter-spacing:-.04em}p{color:#9bac9e;font-size:13px}
+      label{display:grid;gap:8px;margin-top:24px;color:#c7d7ca;font-size:12px;font-weight:700}
+      input,button{width:100%;min-height:48px;border-radius:10px;font:inherit}
+      input{border:1px solid #2b4233;padding:10px 12px;background:#07110d;color:#e7f2e9}
+      button{margin-top:12px;border:1px solid #80b94b;background:linear-gradient(135deg,#b6ff45,#7dca39);color:#12200e;font-size:13px;font-weight:800;cursor:pointer}
+      button:disabled{opacity:.6;cursor:wait}#message{min-height:22px;margin-top:12px;color:#ffb6a7;font-size:12px}
+      @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="mark" aria-hidden="true">4D</div>
+      <h1>AI Empire</h1>
+      <p>Ruang kerja pribadi. Masuk dengan kata sandi pemilik untuk membuka kantor.</p>
+      <form id="login">
+        <label for="password">Kata sandi pemilik
+          <input id="password" name="password" type="password" autocomplete="current-password" minlength="16" required autofocus>
+        </label>
+        <button type="submit" disabled>Buka kantor</button>
+        <div id="message" role="status" aria-live="polite"></div>
+      </form>
+    </main>
+    <script>
+      const loginButton = document.querySelector("#login button");
+      const message = document.querySelector("#message");
+      async function clearPreviousOfflineCopy() {
+        if ("serviceWorker" in navigator) {
+          const registrations = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(registrations.map((registration) => registration.unregister()));
+        }
+        if ("caches" in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.filter((key) => key.startsWith("ai-empire-4d-shell-")).map((key) => caches.delete(key)));
+        }
+      }
+      clearPreviousOfflineCopy().then(() => {
+        loginButton.disabled = false;
+      }).catch((error) => {
+        message.textContent = "Gagal menghapus salinan offline lama. Muat ulang halaman sebelum masuk.";
+        console.error("Private-site cache cleanup failed:", error);
+      });
+      document.querySelector("#login").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const button = form.querySelector("button");
+        button.disabled = true;
+        message.textContent = "Memeriksa kata sandi…";
+        try {
+          const response = await fetch("/api/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify({ password: new FormData(form).get("password") }),
+          });
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error || "Tidak dapat masuk.");
+          window.location.assign(result.redirect || "/");
+        } catch (error) {
+          message.textContent = error.message;
+          button.disabled = false;
+        }
+      });
+    </script>
+  </body>
+</html>`;
 }
 
 function getProvider(provider) {
@@ -326,24 +421,9 @@ async function publishTikTok(connection, video, title, visibility) {
 
 async function handle(request, response) {
   const requestUrl = new URL(request.url, "http://localhost");
-  const path = decodeURIComponent(requestUrl.pathname);
-
-  if (path === "/api/status" && request.method === "GET") {
-    const connected = readConnections();
-    const authenticated = verifySession(request);
-    return json(response, 200, {
-      authenticated,
-      providers: configuredProviders(),
-      accounts: {
-        youtube: connected.youtube
-          ? { connected: true, ...(authenticated ? { name: connected.youtube.identity.name } : {}) }
-          : { connected: false },
-        tiktok: connected.tiktok
-          ? { connected: true, ...(authenticated ? { name: connected.tiktok.identity.name } : {}) }
-          : { connected: false },
-      },
-    });
-  }
+  let path = decodeURIComponent(requestUrl.pathname);
+  const pagesPrefix = "/ai-empire-4d-web";
+  if (path === pagesPrefix || path.startsWith(`${pagesPrefix}/`)) path = path.slice(pagesPrefix.length) || "/";
 
   if (path === "/api/login" && request.method === "POST") {
     const address = request.socket.remoteAddress || "unknown";
@@ -364,14 +444,77 @@ async function handle(request, response) {
     loginAttempts.delete(address);
     const value = sign({ owner: true, expiresAt: Date.now() + 12 * 60 * 60_000 });
     const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
-    return json(response, 200, { authenticated: true }, {
-      "Set-Cookie": `${sessionCookie}=${value}; HttpOnly; SameSite=Lax; Path=/; Max-Age=43200${secure}`,
+    return json(response, 200, { authenticated: true, redirect: safeRedirectPath() }, {
+      "Set-Cookie": `${sessionCookie}=${value}; HttpOnly; SameSite=Lax; Path=/${secure}`,
     });
+  }
+
+  if (path === "/favicon.ico" && request.method === "GET") {
+    response.writeHead(200, {
+      "Content-Type": "image/svg+xml; charset=utf-8",
+      "Cache-Control": "public, max-age=3600",
+      "X-Content-Type-Options": "nosniff",
+    });
+    return response.end("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\"><rect width=\"64\" height=\"64\" rx=\"14\" fill=\"#07110e\"/><text x=\"32\" y=\"42\" text-anchor=\"middle\" fill=\"#b6ff45\" font-size=\"29\" font-family=\"Arial\" font-weight=\"700\">4D</text></svg>");
+  }
+
+  if (path === "/login" && request.method === "GET" && verifySession(request)) {
+    response.writeHead(302, { Location: safeRedirectPath(), "Cache-Control": "no-store" });
+    return response.end();
+  }
+
+  if (!verifySession(request)) {
+    if (request.method === "GET" && (path === "/" || path === "/index.html" || path === "/login")) {
+      response.writeHead(200, {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-store, private",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY",
+        "Referrer-Policy": "no-referrer",
+      });
+      return response.end(loginPage());
+    }
+    return json(response, 401, { error: "Masuk sebagai pemilik terlebih dahulu." });
+  }
+
+  if (path === "/api/status" && request.method === "GET") {
+    const connected = readConnections();
+    return json(response, 200, {
+      authenticated: true,
+      providers: configuredProviders(),
+      accounts: {
+        youtube: connected.youtube
+          ? { connected: true, name: connected.youtube.identity.name }
+          : { connected: false },
+        tiktok: connected.tiktok
+          ? { connected: true, name: connected.tiktok.identity.name }
+          : { connected: false },
+      },
+    });
+  }
+
+  if (path === "/api/reports" && request.method === "GET") {
+    return json(response, 200, { reports: readReports().slice(-100).reverse() });
+  }
+
+  if (path === "/api/reports" && request.method === "POST") {
+    const body = await readJson(request);
+    const name = cleanText(body.name, 60);
+    const role = cleanText(body.role, 100);
+    const summary = cleanText(body.summary, 1000);
+    if (!name || !role || !summary) {
+      return json(response, 400, { error: "Nama, peran, dan ringkasan laporan wajib diisi." });
+    }
+    const report = { id: randomBytes(12).toString("hex"), name, role, summary, submittedAt: new Date().toISOString() };
+    const reports = readReports();
+    reports.push(report);
+    saveReports(reports);
+    return json(response, 201, { report });
   }
 
   if (path === "/api/logout" && request.method === "POST") {
     return json(response, 200, { authenticated: false }, {
-      "Set-Cookie": `${sessionCookie}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0`,
+      "Set-Cookie": `${sessionCookie}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${process.env.NODE_ENV === "production" ? "; Secure" : ""}`,
     });
   }
 
@@ -486,8 +629,6 @@ async function handle(request, response) {
   if (path.startsWith("/api/")) return json(response, 404, { error: "API tidak ditemukan." });
 
   let relative = path;
-  const pagesPrefix = "/ai-empire-4d-web";
-  if (relative === pagesPrefix || relative.startsWith(`${pagesPrefix}/`)) relative = relative.slice(pagesPrefix.length) || "/";
   const basePath = safeRedirectPath();
   if (basePath !== "/" && relative.startsWith(basePath)) relative = relative.slice(basePath.length - 1);
   if (relative === "/" || relative === "") relative = "/index.html";
@@ -506,7 +647,7 @@ async function handle(request, response) {
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "strict-origin-when-cross-origin",
     "X-Frame-Options": "DENY",
-    "Cache-Control": basename(file) === "index.html" ? "no-cache" : "public, max-age=3600",
+    "Cache-Control": "no-store, private",
   });
   createReadStream(file).pipe(response);
 }

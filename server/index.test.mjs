@@ -1,5 +1,6 @@
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 process.env.ADMIN_PASSWORD = "test-owner-password-with-length";
 process.env.SESSION_SECRET = "test-session-secret-with-at-least-thirty-two-bytes";
@@ -20,15 +21,23 @@ after(async () => {
   await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
 });
 
-test("status exposes provider availability without returning account tokens", async () => {
+test("the login screen is public, while status and application assets require owner login", async () => {
+  const page = await fetch(`${origin}/`);
+  assert.equal(page.status, 200);
+  assert.match(page.headers.get("cache-control"), /no-store/);
+  assert.match(await page.text(), /Kata sandi pemilik/);
+
   const response = await fetch(`${origin}/api/status`);
-  const value = await response.json();
-  assert.equal(response.status, 200);
-  assert.equal(value.authenticated, false);
-  assert.equal(value.providers.youtube, false);
-  assert.equal(value.providers.tiktok, false);
-  assert.equal(value.accounts.youtube.connected, false);
-  assert.equal(JSON.stringify(value).includes("accessToken"), false);
+  assert.equal(response.status, 401);
+
+  const asset = await fetch(`${origin}/assets/empire-4d.js`);
+  assert.equal(asset.status, 401);
+  const hidden = await fetch(`${origin}/.env.example`);
+  assert.equal(hidden.status, 401);
+
+  const favicon = await fetch(`${origin}/favicon.ico`);
+  assert.equal(favicon.status, 200);
+  assert.match(favicon.headers.get("content-type"), /image\/svg\+xml/);
 });
 
 test("owner session is required before OAuth or publishing", async () => {
@@ -59,8 +68,20 @@ test("owner login issues an HttpOnly session cookie", async () => {
   const cookie = response.headers.get("set-cookie");
   assert.match(cookie, /HttpOnly/);
   assert.match(cookie, /SameSite=Lax/);
+  assert.doesNotMatch(cookie, /Max-Age/);
+  assert.doesNotMatch(cookie, /Secure/);
   const status = await fetch(`${origin}/api/status`, { headers: { Cookie: cookie.split(";")[0] } });
-  assert.equal((await status.json()).authenticated, true);
+  const value = await status.json();
+  assert.equal(value.authenticated, true);
+  assert.equal(value.providers.youtube, false);
+  assert.equal(value.providers.tiktok, false);
+  assert.equal(JSON.stringify(value).includes("accessToken"), false);
+  const app = await fetch(`${origin}/`, { headers: { Cookie: cookie.split(";")[0] } });
+  assert.match(app.headers.get("cache-control"), /no-store/);
+  assert.match(await app.text(), /empire-4d\.js/);
+  const asset = await fetch(`${origin}/assets/empire-4d.js`, { headers: { Cookie: cookie.split(";")[0] } });
+  assert.equal(asset.status, 200);
+  assert.match(asset.headers.get("cache-control"), /no-store/);
 });
 
 test("OAuth start reports missing provider credentials explicitly", async () => {
@@ -131,13 +152,67 @@ test("publishing is gated by explicit owner approval and an account connection",
   assert.match((await approved.json()).error, /belum ditautkan/);
 });
 
+test("secretary reports are owner-only and persist in encrypted server storage", async () => {
+  const denied = await fetch(`${origin}/api/reports`, { method: "POST" });
+  assert.equal(denied.status, 401);
+
+  const login = await fetch(`${origin}/api/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ password: process.env.ADMIN_PASSWORD }),
+  });
+  const cookie = login.headers.get("set-cookie").split(";")[0];
+  const saved = await fetch(`${origin}/api/reports`, {
+    method: "POST",
+    headers: { Cookie: cookie, "Content-Type": "application/json" },
+    body: JSON.stringify({ name: "Nara", role: "Perencana Konten AI", summary: "Kalender konten mingguan selesai." }),
+  });
+  assert.equal(saved.status, 201);
+
+  const response = await fetch(`${origin}/api/reports`, { headers: { Cookie: cookie } });
+  const { reports } = await response.json();
+  assert.equal(reports.length, 1);
+  assert.equal(reports[0].name, "Nara");
+  assert.equal(reports[0].summary, "Kalender konten mingguan selesai.");
+  const stored = readFileSync(`${process.env.DATA_DIR}/reports.enc`, "utf8");
+  assert.equal(stored.includes("Kalender konten mingguan selesai."), false);
+});
+
 test("static pages path aliases resolve hashed and first-party assets", async () => {
-  const page = await fetch(`${origin}/`);
+  const login = await fetch(`${origin}/api/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ password: process.env.ADMIN_PASSWORD }),
+  });
+  const cookie = login.headers.get("set-cookie").split(";")[0];
+  const page = await fetch(`${origin}/ai-empire-4d-web/`, { headers: { Cookie: cookie } });
   assert.equal(page.status, 200);
   assert.match(await page.text(), /empire-4d\.js/);
-  const module = await fetch(`${origin}/ai-empire-4d-web/assets/empire-4d.js`);
+  const module = await fetch(`${origin}/ai-empire-4d-web/assets/empire-4d.js`, { headers: { Cookie: cookie } });
   assert.equal(module.status, 200);
   assert.match(module.headers.get("content-type"), /javascript/);
   const hidden = await fetch(`${origin}/.env.example`);
-  assert.equal(hidden.status, 404);
+  assert.equal(hidden.status, 401);
+});
+
+test("private Chrome shortcut route returns the login page and logout expires its session", async () => {
+  const loginPage = await fetch(`${origin}/login`);
+  assert.equal(loginPage.status, 200);
+  assert.match(await loginPage.text(), /Buka kantor/);
+
+  const login = await fetch(`${origin}/api/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ password: process.env.ADMIN_PASSWORD }),
+  });
+  const cookie = login.headers.get("set-cookie").split(";")[0];
+  const logout = await fetch(`${origin}/api/logout`, {
+    method: "POST",
+    headers: { Cookie: cookie },
+  });
+  assert.equal(logout.status, 200);
+  assert.match(logout.headers.get("set-cookie"), /Max-Age=0/);
+  const page = await fetch(`${origin}/`);
+  assert.equal(page.status, 200);
+  assert.match(await page.text(), /Kata sandi pemilik/);
 });
